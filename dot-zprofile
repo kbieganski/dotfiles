@@ -1,4 +1,7 @@
-eval "$(ssh-agent -s)" &> /dev/null
+# Use the agent forwarded over ssh if there is one, otherwise gcr-ssh-agent
+if [ -z "$SSH_CONNECTION" ] || [ -z "$SSH_AUTH_SOCK" ]; then
+    export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
+fi
 
 systemctl --user import-environment PATH HOME
 
