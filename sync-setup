@@ -113,7 +113,7 @@ silent i3-msg restart
 
 section "(Re)starting systemd services"
 silent systemctl --user daemon-reload
-for service in ~/.config/systemd/user/*.service podman.socket syncthing.service; do
+for service in ~/.config/systemd/user/*.service gcr-ssh-agent.socket podman.socket syncthing.service; do
     service="$(basename "$service")"
     silent systemctl --user enable --now "$service"
 done

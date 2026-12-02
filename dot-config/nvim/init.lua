@@ -346,6 +346,19 @@ vim.keymap.set({ 'n', 'v' }, '<leader><M-\\>',
     function() term_result('git ' .. fzg_cmd { start_history = true }, grep_edit_or_qfl) end,
     { desc = 'Grep repository' })
 
+vim.keymap.set({ 'n', 'v' }, '<leader>m',
+    function()
+        term_result('git fzs --multi --query ' .. vim.fn.shellescape(get_visual_selection()),
+            function(selected) edit_or_qfl(selected, git_root()) end)
+    end,
+    { desc = 'Find changed file' })
+vim.keymap.set({ 'n', 'v' }, '<leader>M',
+    function()
+        term_result('git fzsg --multi --query ' .. vim.fn.shellescape(get_visual_selection()),
+            function(selected) grep_edit_or_qfl(selected, git_root()) end)
+    end,
+    { desc = 'Grep changed files' })
+
 vim.keymap.set('n', '<leader>n', function() term_result('note', edit_or_qfl) end, { desc = 'Note find' })
 vim.keymap.set('n', '<leader>N', function() term_result('note --grep', grep_edit_or_qfl) end, { desc = 'Note grep' })
 

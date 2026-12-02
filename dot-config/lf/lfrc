@@ -217,6 +217,58 @@ map ga git-files add
 map gu git-files unstage
 map gd git-files rm -r -q
 
+# Select the next (1) or previous (-1) changed or untracked entry in the directory.
+# Sorts like sortby natural; other sort orders still visit all entries.
+cmd git-jump &{{
+    declare -A changed
+    while IFS= read -r -d '' path; do
+        name=${path%%/*}
+        [[ -e $name || -L $name ]] || continue
+        [[ $lf_hidden == true || $name != .* ]] || continue
+        changed[$name]=1
+    done < <(git diff --name-only --relative -z HEAD 2>/dev/null
+             git ls-files --others --exclude-standard --directory -z 2>/dev/null)
+    if ((${#changed[@]} == 0)); then
+        lf -remote "send $id echo No changes"
+        exit
+    fi
+    current=${f##*/}
+    changed[$current]=1
+    # Directories get the key that sorts first, also with --reverse
+    dir=0
+    reverse=()
+    [[ $lf_reverse == true ]] && dir=1 reverse=(--reverse)
+    mapfile -t names < <(
+        for name in "${!changed[@]}"; do
+            [[ $lf_dirfirst == true && -d $name ]] && echo "$dir/$name" || echo "$((!dir))/$name"
+        done | sort --ignore-case --version-sort "${reverse[@]}" | cut -d/ -f2-)
+    for i in "${!names[@]}"; do
+        [[ ${names[i]} == "$current" ]] && break
+    done
+    path=$PWD/${names[(i + $1 + ${#names[@]}) % ${#names[@]}]}
+    path=${path//\\/\\\\}
+    path=${path//\"/\\\"}
+    lf -remote "send $id select \"$path\""
+}}
+map gj git-jump 1
+map gk git-jump -1
+
+# Select a changed or untracked file of the repository, in a popup inside tmux
+cmd git-pick &{{
+    if [ -z "$TMUX" ]; then
+        lf -remote "send $id git-pick-inline"
+        exit
+    fi
+    path=$(git rev-parse --show-toplevel)/$(git-fzs --tmux --layout reverse) &&
+        lf -remote "send $id select \"$(sed 's/\\/\\\\/g;s/"/\\"/g' <<< "$path")\""
+}}
+
+cmd git-pick-inline ${{
+    path=$(git rev-parse --show-toplevel)/$(git-fzs --height 40% --layout reverse) &&
+        lf -remote "send $id select \"$(sed 's/\\/\\\\/g;s/"/\\"/g' <<< "$path")\""
+}}
+map gs git-pick
+
 # -+F -+X undo the LESS=FRX that git sets, so short output stays open
 cmd git-log $DELTA_PAGER='less -+F -+X' git log -p --follow -- "$f"
 cmd git-blame $DELTA_PAGER='less -+F -+X' git blame -- "$f"
@@ -332,11 +384,14 @@ cmd on-cd &{{
     lf -remote "send $id set promptfmt \"$prompt\""
 }}
 
-# Show added and deleted lines (git diff HEAD) in the info column
+# Show added and deleted lines (git diff HEAD) and untracked files in the info column
 cmd on-load &{{
     cd "$(dirname -- "$1")" || exit 0
     git rev-parse --is-inside-work-tree &>/dev/null || exit 0
-    declare -A added deleted binary
+    declare -A added deleted binary untracked
+    while IFS= read -r -d '' path; do
+        untracked[${path%%/*}]=1
+    done < <(git ls-files --others --exclude-standard --directory -z)
     while IFS=$'\t' read -r -d '' a d path; do
         # Renames: empty path, then old and new path
         [[ -n $path ]] || { read -r -d '' _; read -r -d '' path; }
@@ -354,6 +409,7 @@ cmd on-load &{{
         ((added[$name])) && info+="\033[22;32m+${added[$name]}\033[0m "
         ((deleted[$name])) && info+="\033[22;31m-${deleted[$name]}\033[0m "
         ((binary[$name])) && info+="\033[22;33mbin\033[0m "
+        ((untracked[$name])) && info+="\033[22;32mnew\033[0m "
         file=${file//\\/\\\\}
         file=${file//\"/\\\"}
         cmds+="addcustominfo \"$file\" \"${info% }\"; "
@@ -367,6 +423,6 @@ cmd on-quit :{{
     archive-leave all
 }}
 
-# trigger on-cd upon startup
-cmd on-init on-cd
+# trigger on-cd and on-load upon startup (the first on-load runs before lf -remote can connect)
+cmd on-init :on-cd; reload
 

@@ -66,6 +66,7 @@ git-delta
 github-cli
 gitleaks
 git-lfs
+gnome-keyring
 go
 graphviz
 gst-plugin-pipewire
