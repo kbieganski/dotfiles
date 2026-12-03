@@ -31,35 +31,6 @@ require 'snacks'.setup {
         top_down = false,
         margin = { top = 1, bottom = 1 },
     },
-    picker = {
-        enabled = false,
-        prompt = '',
-        layout = {
-            layout = {
-                box = 'horizontal',
-                min_width = 120,
-                width = 0.5,
-                height = 0.5,
-                border = 'single',
-                {
-                    box = 'vertical',
-                    { win = 'list', },
-                    { win = 'input', height = 1, border = 'top' },
-                },
-                { win = 'preview', title = '{preview}', border = 'left', width = 0.5 },
-            }
-        },
-        previewers = {
-            diff = { builtin = false, cmd = { 'delta', '--file-style=omit' }, },
-        },
-        win = {
-            input = {
-                keys = {
-                    ['<Esc>'] = { 'cancel', mode = { 'n', 'i' } },
-                },
-            },
-        }
-    },
     styles = {
         scratch = { border = 'single' },
         snacks_image = { border = 'single' },
